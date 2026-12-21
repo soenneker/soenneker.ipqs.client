@@ -11,7 +11,13 @@ namespace Soenneker.Ipqs.Client;
 public sealed class IpqsClientUtil : IIpqsClientUtil
 {
     private readonly IHttpClientCache _httpClientCache;
-    private readonly string _clientId = $"{nameof(IpqsClientUtil)}:{Guid.NewGuid():N}";
+    private static readonly string _prefix = nameof(IpqsClientUtil) + ":" + System.Security.Cryptography.RandomNumberGenerator.GetHexString(16, lowercase: true);
+    private static long _nextId;
+    private readonly string _clientId = string.Create(_prefix.Length + 16, Interlocked.Increment(ref _nextId), static (buffer, id) =>
+    {
+        _prefix.AsSpan().CopyTo(buffer);
+        id.TryFormat(buffer[_prefix.Length..], out _, "x16");
+    });
 
     public IpqsClientUtil(IHttpClientCache httpClientCache)
     {
@@ -23,9 +29,9 @@ public sealed class IpqsClientUtil : IIpqsClientUtil
         return _httpClientCache.Get(_clientId, cancellationToken: cancellationToken);
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
-        await _httpClientCache.Remove(_clientId);
+        return _httpClientCache.Remove(_clientId);
     }
 
     public void Dispose()
